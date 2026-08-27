@@ -1,0 +1,53 @@
+name: Server tests
+
+on:
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: server-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test-server:
+    name: Go server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test server
+        run: go test ./server
+
+      - name: Build Linux amd64 server
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p dist
+          go build -trimpath -o dist/wdtt-server-linux-amd64 ./server
+          sha256sum dist/wdtt-server-linux-amd64 > dist/SHA256SUMS.txt
+
+      - name: Upload server artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdtt-server-linux-amd64
+          path: |
+            dist/wdtt-server-linux-amd64
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

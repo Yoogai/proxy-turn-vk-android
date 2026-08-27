@@ -298,10 +298,33 @@ var (
 var serverWrapKeys = newWrapKeyStore()
 
 const (
-	passChars             = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
-	generatedPasswordLen  = 16
-	maxGeneratedPasswords = 10
+	passChars                     = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
+	generatedPasswordLen          = 16
+	defaultMaxGeneratedPasswords  = 10
+	maxGeneratedPasswordsUpperBound = 256
 )
+
+var maxGeneratedPasswords = mustLoadMaxGeneratedPasswords()
+
+func parseMaxGeneratedPasswords(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return defaultMaxGeneratedPasswords, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 1 || value > maxGeneratedPasswordsUpperBound {
+		return 0, fmt.Errorf("WDTT_MAX_PASSWORDS must be an integer between 1 and %d", maxGeneratedPasswordsUpperBound)
+	}
+	return value, nil
+}
+
+func mustLoadMaxGeneratedPasswords() int {
+	value, err := parseMaxGeneratedPasswords(os.Getenv("WDTT_MAX_PASSWORDS"))
+	if err != nil {
+		log.Fatalf("[CONFIG] %v", err)
+	}
+	return value
+}
 
 func generatePassword() (string, error) {
 	b := make([]byte, generatedPasswordLen)
@@ -558,6 +581,7 @@ func reloadDB(wgDev *device.Device) error {
 }
 
 func initDB(dir, mainPass, adminID, botToken string) {
+	log.Printf("[CONFIG] Generated password limit: %d", maxGeneratedPasswords)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		log.Fatalf("[DB] Не удалось создать каталог: %v", err)
 	}
