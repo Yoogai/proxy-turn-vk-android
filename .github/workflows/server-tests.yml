@@ -31,3 +31,23 @@ jobs:
 
       - name: Test server
         run: go test ./server
+
+      - name: Build Linux amd64 server
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p dist
+          go build -trimpath -o dist/wdtt-server-linux-amd64 ./server
+          sha256sum dist/wdtt-server-linux-amd64 > dist/SHA256SUMS.txt
+
+      - name: Upload server artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdtt-server-linux-amd64
+          path: |
+            dist/wdtt-server-linux-amd64
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
